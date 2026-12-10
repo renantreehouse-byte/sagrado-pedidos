@@ -1,0 +1,3 @@
+window.SB_URL = 'https://ancfxrsobnolflhqufkz.supabase.co';
+window.SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFuY2Z4cnNvYm5vbGZsaHF1Zmt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MjM3OTEsImV4cCI6MjExMjQ5OTc5MX0.u0hBTOyq1dbmrfP6PtvCgT44_KGn5rXxRJtEcGcReLI';
+window.USER_DOMAIN = 'pedidos.sagrado';
