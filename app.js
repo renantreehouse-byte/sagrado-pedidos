@@ -77,7 +77,7 @@ async function boot() {
   await afterLogin();
 }
 function showLogin() {
-  S.me = null;
+  S.me = null; K.view = null; K.drafts = {}; K.date = null; hideTabs(); setTitle('Portal'); $('#btnHome').classList.add('hidden');
   $('#nav').classList.add('hidden'); $('#bar').classList.add('hidden'); $('#btnOut').classList.add('hidden'); $('#who').textContent = '';
   $('#app').innerHTML = `
     <form class="login card" id="fLogin">
@@ -106,7 +106,7 @@ async function afterLogin() {
   $('#btnOut').classList.remove('hidden');
   await loadCatalog();
   loadDraft();
-  go(isAdmin() ? 'pedidos' : 'nuevo');
+  home();
 }
 $('#btnOut').onclick = async () => { await sb.auth.signOut(); showLogin(); };
 
@@ -125,12 +125,13 @@ const myCats = () => S.cats.filter((c) => c.active && (isAdmin() || S.me.allowed
 function setStick() { document.documentElement.style.setProperty('--stick', $('#stick').offsetHeight + 'px'); }
 window.addEventListener('resize', setStick);
 async function go(v) {
-  S.view = v;
+  S.view = v; K.view = null; hideTabs(); setTitle('Pedidos'); showHomeBtn();
   const tabs = isAdmin()
     ? [['pedidos', 'Pedidos'], ['nuevo', 'Hacer pedido'], ['productos', 'Productos'], ['pestanas', 'Pestañas'], ['usuarios', 'Usuarios']]
     : [['nuevo', 'Hacer pedido'], ['mis', 'Mis pedidos']];
   let pend = 0;
   if (isAdmin()) { const r = await sb.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pendiente'); pend = r.count || 0; }
+  if (S.view !== v) return;
   $('#nav').innerHTML = tabs.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}">${t}${k === 'pedidos' && pend ? `<span class="badge">${pend}</span>` : ''}</button>`).join('');
   $('#nav').classList.remove('hidden');
   $$('#nav button').forEach((b) => (b.onclick = () => go(b.dataset.v)));
@@ -536,38 +537,45 @@ async function viewUsuarios() {
   const { data: us } = await sb.from('profiles').select('*').order('full_name');
   $('#app').innerHTML = `<button class="btn gold full" id="nu" style="margin-bottom:12px">+ Crear usuario</button>
     ${(us || []).map((u) => `<div class="card o" data-u="${u.id}" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <div><b>${esc(u.full_name)}</b> <span class="muted">@${esc(u.username)}</span><div class="muted">${u.role === 'admin' ? 'Administrador · todas las pestañas' : (u.allowed_categories.length ? u.allowed_categories.map((id) => catById(id)?.name).filter(Boolean).join(', ') : 'Sin pestañas')}</div></div>
+      <div><b>${esc(u.full_name)}</b> <span class="muted">@${esc(u.username)}</span><div class="muted">${u.role === 'admin' ? 'Administrador · acceso a todo' : esc([u.modules.includes('tareas') ? 'Tareas de cocina' : '', u.modules.includes('pedidos') ? 'Pedidos (' + (u.allowed_categories.map((id) => catById(id)?.name).filter(Boolean).join(', ') || 'sin pestañas') + ')' : ''].filter(Boolean).join(' · ') || 'Sin secciones')}</div></div>
       <span class="st ${u.active ? 'aprobado' : 'rechazado'}">${u.active ? 'activo' : 'bloqueado'}</span></div>`).join('')}`;
   $('#nu').onclick = () => userForm(null);
   $$('[data-u]').forEach((el) => (el.onclick = () => userForm(us.find((u) => u.id === el.dataset.u))));
 }
 function userForm(u) {
-  const isNew = !u; const sel = new Set(u?.allowed_categories || []);
+  const isNew = !u; const sel = new Set(u?.allowed_categories || []); const mods = u?.modules || [];
   openModal(`<div class="hd"><h2>${isNew ? 'Nuevo usuario' : 'Editar usuario'}</h2><button class="x" id="mx">✕</button></div>
     <label class="field"><span>Nombre completo</span><input id="uN" value="${esc(u?.full_name || '')}" placeholder="Ej. Juan Pérez"></label>
     <label class="field"><span>Usuario (para ingresar)</span><input id="uU" value="${esc(u?.username || '')}" ${isNew ? '' : 'disabled'} autocapitalize="none" placeholder="ej. juan.cocina"></label>
     <label class="field"><span>${isNew ? 'Contraseña' : 'Nueva contraseña (déjala vacía para no cambiarla)'}</span><input id="uP" type="text" autocomplete="off" placeholder="mínimo 6 caracteres"></label>
-    <label class="field"><span>Rol</span><select id="uR"><option value="user">Usuario (hace pedidos)</option><option value="admin" ${u?.role === 'admin' ? 'selected' : ''}>Administrador</option></select></label>
-    <div class="field"><span>Pestañas que puede pedir</span>
+    <label class="field"><span>Rol</span><select id="uR"><option value="user">Usuario</option><option value="admin" ${u?.role === 'admin' ? 'selected' : ''}>Administrador</option></select></label>
+    <div class="field"><span>¿A qué secciones entra?</span><div class="checks" id="mods"><label><input type="checkbox" value="tareas" ${mods.includes('tareas') ? 'checked' : ''}>Tareas de cocina</label><label><input type="checkbox" value="pedidos" ${mods.includes('pedidos') ? 'checked' : ''}>Pedidos</label></div></div>
+    <div class="field" id="catBox"><span>Pestañas que puede pedir</span>
       <div class="btns" style="margin-bottom:8px"><button class="btn sm sec" id="all" type="button">Todas</button><button class="btn sm sec" id="none" type="button">Ninguna</button></div>
-      <div class="checks">${S.cats.map((c) => `<label><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}</div></div>
+      <div class="checks" id="cats">${S.cats.map((c) => `<label><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')}</div></div>
     ${isNew ? '' : `<label class="switch field"><input type="checkbox" id="uA" ${u.active ? 'checked' : ''}> Activo (desmarca para bloquear el acceso)</label>`}
     <button class="btn full" id="uS">${isNew ? 'Crear usuario' : 'Guardar'}</button>
     ${isNew || u.id === S.me.id ? '' : '<button class="btn sec full" id="uD" style="margin-top:8px;color:var(--mal)">Eliminar usuario</button>'}`);
   $('#mx').onclick = closeModal;
-  $('#all').onclick = () => $$('.checks input').forEach((i) => (i.checked = true));
-  $('#none').onclick = () => $$('.checks input').forEach((i) => (i.checked = false));
+  $('#all').onclick = () => $$('#cats input').forEach((i) => (i.checked = true));
+  $('#none').onclick = () => $$('#cats input').forEach((i) => (i.checked = false));
+  const showCats = () => { const a = $('#uR').value === 'admin'; $('#mods').parentElement.classList.toggle('hidden', a); $('#catBox').classList.toggle('hidden', a || !$('#mods [value=pedidos]').checked); };
+  $('#uR').onchange = showCats; $$('#mods input').forEach((i) => (i.onchange = showCats)); showCats();
   $('#uS').onclick = async () => {
     const b = $('#uS'); b.disabled = true;
-    const cats = $$('.checks input').filter((i) => i.checked).map((i) => +i.value);
+    const cats = $$('#cats input').filter((i) => i.checked).map((i) => +i.value);
+    const modules = $$('#mods input').filter((i) => i.checked).map((i) => i.value);
+    if ($('#uR').value !== 'admin' && !modules.length) { b.disabled = false; return toast('Marca al menos una sección', true); }
     const full_name = $('#uN').value.trim(); const pw = $('#uP').value; const role = $('#uR').value;
     try {
       if (isNew) {
-        await callAdmin({ action: 'create', username: $('#uU').value.trim(), password: pw, full_name, role, allowed_categories: cats });
+        const made = await callAdmin({ action: 'create', username: $('#uU').value.trim(), password: pw, full_name, role, allowed_categories: cats });
+        const { error } = await sb.from('profiles').update({ modules }).eq('id', made.id);
+        if (error) { closeModal(); viewUsuarios(); throw new Error('El usuario se creó, pero faltó guardar sus secciones. Ábrelo y guárdalo otra vez.'); }
         toast('Usuario creado ✓');
       } else {
         if (u.id === S.me.id && (role !== 'admin' || !$('#uA').checked)) throw new Error('No puedes quitarte el rol de administrador ni bloquearte');
-        const { error } = await sb.from('profiles').update({ full_name, role, allowed_categories: cats, active: $('#uA').checked }).eq('id', u.id);
+        const { error } = await sb.from('profiles').update({ full_name, role, modules, allowed_categories: cats, active: $('#uA').checked }).eq('id', u.id);
         if (error) throw error;
         if (pw) await callAdmin({ action: 'password', id: u.id, password: pw });
         if (u.id === S.me.id) { S.me.full_name = full_name; S.me.allowed_categories = cats; }
@@ -582,4 +590,5 @@ function userForm(u) {
   };
 }
 
+$('#btnHome').onclick = home;
 boot();

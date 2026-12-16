@@ -1,6 +1,6 @@
 {
-  "name": "Sagrado · Pedidos",
-  "short_name": "Pedidos",
+  "name": "Sagrado · Portal",
+  "short_name": "Sagrado",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#F6EFE2",

@@ -111,3 +111,76 @@ input.obs{flex:1;min-width:0;height:40px;border:1px solid var(--linea);border-ra
 @media (min-width:700px){.modal{align-items:center}.sheet{border-radius:18px}}
 .field input[type=checkbox],.checks input,.switch input{width:auto;padding:0;flex:0 0 auto}
 .checks label{justify-content:flex-start;text-align:left}
+
+/* ---------- portal y tareas de cocina ---------- */
+.homeb{width:44px;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:var(--crema);font-size:28px;line-height:1;margin-right:-4px}
+.door{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--blanco);border:1px solid var(--linea);border-radius:16px;padding:18px 16px;margin-bottom:12px}
+.door i{font-style:normal;font-size:32px}
+.door b{display:block;font-size:19px}
+.door small,.who small,.wh small,.trow small,.weekbar small{display:block;color:var(--gris);font-size:13px;font-weight:400}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:31;display:flex;background:var(--cafe);padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+.tabs button{flex:1;min-height:52px;border:0;border-radius:12px;background:transparent;color:var(--crema);font-size:13px;font-weight:600}
+.tabs button.on{background:var(--mostaza);color:var(--cafe)}
+.tabs i{display:block;font-style:normal;font-size:19px}
+.has-tabs .bar{bottom:calc(58px + max(6px,env(safe-area-inset-bottom)));padding-bottom:10px}
+.has-tabs main{padding-bottom:180px}
+.has-tabs .toast{bottom:150px}
+.bar .saved{font-weight:600;color:var(--ok);padding:10px}
+.dates{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px}
+.dates .chip{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 4px;font-size:14px;overflow:hidden}
+.dates input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.finder{position:sticky;top:var(--stick,70px);z-index:10;background:var(--crema);padding:2px 0 10px}
+.finder .search{margin-bottom:8px;min-height:46px}
+.seg{display:flex;gap:4px;background:#EBDFC8;border-radius:12px;padding:4px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:700;padding:0 2px}
+.seg button.on{background:var(--cafe);color:var(--crema)}
+.seg.big button{min-height:56px;font-size:15px}
+.seg.big small{display:block;font-weight:400;font-size:12px}
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;text-align:left;background:var(--blanco);border:1px solid var(--linea);border-radius:12px;padding:8px 12px;margin-bottom:6px}
+.pick .nm{flex:1;font-weight:600}
+.pick.on,.who.on{border-color:var(--mostaza);background:#FBF1DB}
+.pick:disabled{opacity:.75}
+.ck{flex:0 0 26px;height:26px;border:2px solid #C9B694;border-radius:8px;background:#fff;display:grid;place-items:center}
+.on>.ck{background:var(--ok);border-color:var(--ok)}
+.on>.ck::after{content:"✓";color:#fff;font-weight:800;font-size:16px}
+.lv{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.lv.l3{background:#F3DDD9;color:#8F2A21}.lv.l2{background:#F5E3BC;color:#6F4808}.lv.l1{background:#DCEFE2;color:#23633A}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.dot.l3{background:var(--mal)}.dot.l2{background:var(--mostaza)}.dot.l1{background:var(--ok)}
+.wh .dot{margin:0 4px 0 0}
+.team{display:grid;gap:6px;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;text-align:left;background:var(--blanco);border:1px solid var(--linea);border-radius:12px;padding:8px 12px}
+.who.rest{background:transparent;border-style:dashed}
+.who.rest .ck{visibility:hidden}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;text-align:left;border:0;border-top:1px solid var(--linea);background:transparent;padding:8px 0}
+.trow em{font-style:normal;font-size:13px;color:#8A5B10;font-weight:600}
+.trow small{margin-left:17px}
+.card.tight{padding:0 12px}.card.tight .trow:first-child{border-top:0}
+.card.tight .trow small{margin-left:0}
+.trow.off span{opacity:.5;text-decoration:line-through}
+.wh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.wh b{font-size:17px}
+.pt{white-space:nowrap;font-size:14px;color:var(--gris)}.pt b{font-size:22px;color:var(--cafe)}
+.meter{height:6px;border-radius:3px;background:var(--linea);margin-bottom:8px;overflow:hidden}.meter span{display:block;height:100%;background:var(--mostaza)}
+.card.warn{border-color:var(--mal)}
+.card.dim{opacity:.6}
+.lnk{border:0;background:transparent;color:#8A5B10;font-weight:700;text-decoration:underline;padding:8px 2px}
+.weekbar{display:flex;align-items:center;justify-content:space-between;text-align:center}
+.weekbar .btn{min-width:48px;font-size:22px;padding:6px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}
+.wk button{min-height:48px;border:1px solid var(--linea);border-radius:10px;background:#fff;font-size:13px;font-weight:700;padding:0}
+.wk button small{display:block;font-weight:400;color:var(--gris)}
+.wk button.on{background:var(--cafe);color:var(--crema);border-color:var(--cafe)}
+.wk button.on small{color:inherit}
+.btn.sel{background:var(--cafe);color:var(--crema)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mostaza);outline-offset:1px}
+.top-txt{min-width:0}.top-txt b,.top-txt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){.homeb:not(.hidden)+.logo{display:none}}
+.field .who span{margin:0;font-size:16px;color:var(--cafe);font-weight:400}.field .who .ck{display:grid}
+.has-tabs .toast{bottom:auto;top:84px}
+.crew{margin-bottom:12px}
+.crew summary{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;cursor:pointer;list-style:none}
+.crew summary::-webkit-details-marker{display:none}
+.crew summary small{color:var(--gris);font-weight:400;font-size:14px;flex:1}
+.crew summary::after{content:"▾";font-size:20px}.crew[open] summary::after{content:"▴"}
+.crew .team{margin-bottom:0}

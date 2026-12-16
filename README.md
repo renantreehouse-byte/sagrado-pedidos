@@ -1,3 +1,5 @@
-# Sagrado · Pedidos
+# Sagrado · Portal
 
-Sitio de pedidos de insumos por proveedor (independiente del portal). Datos en Supabase (proyecto sagrado-pedidos). Se publica como sitio estático en Render, sin compilación.
+Portal del restaurante Sagrado con dos módulos: **Pedidos** de insumos (`app.js`) y **Tareas de cocina** (`tareas.js`).
+Datos en Supabase (proyecto sagrado-pedidos; tablas `kitchen_*` para tareas). Se publica como sitio estático en Render, sin compilación.
+Al cambiar un archivo, sube el número `?v=` en `index.html`.

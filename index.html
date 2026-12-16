@@ -4,27 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3A1C14">
-<title>Sagrado · Pedidos</title>
+<title>Sagrado · Portal</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <div class="stick" id="stick">
 <header class="top">
+  <button id="btnHome" class="homeb hidden" type="button" aria-label="Volver al portal">‹</button>
   <img src="logo.png" alt="Sagrado" class="logo">
-  <div class="top-txt"><b>Pedidos</b><span id="who"></span></div>
+  <div class="top-txt"><b>Portal</b><span id="who"></span></div>
   <button id="btnOut" class="ghost hidden" type="button">Salir</button>
 </header>
 <nav id="nav" class="nav hidden"></nav>
 </div>
 <main id="app"></main>
 <div id="bar" class="bar hidden"></div>
+<nav id="tabs" class="tabs hidden"></nav>
 <div id="toast" class="toast"></div>
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="tareas.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
