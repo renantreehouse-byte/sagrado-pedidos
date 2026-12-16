@@ -184,3 +184,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--mostaza);outlin
 .crew summary small{color:var(--gris);font-weight:400;font-size:14px;flex:1}
 .crew summary::after{content:"▾";font-size:20px}.crew[open] summary::after{content:"▴"}
 .crew .team{margin-bottom:0}
+.pk{margin-bottom:6px}.pk .pick{margin-bottom:0}
+.pk:has(.ob) .pick{border-radius:12px 12px 0 0;border-bottom:0}
+.ob{display:block;width:100%;min-height:46px;border:1px solid var(--mostaza);border-top:1px dashed var(--mostaza-2);border-radius:0 0 12px 12px;background:#fff;padding:8px 12px;font-size:16px}
+.ob::placeholder{color:var(--gris)}

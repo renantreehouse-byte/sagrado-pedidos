@@ -117,6 +117,7 @@ async function reloadK(v = K.view) {
   if (K.view === v && K.date === d) drawK();
 }
 async function loadK(d) {
+  await flushNotes();
   const none = Promise.resolve({ data: [] });
   const rs = await Promise.all([
     sb.from('kitchen_tasks').select('*').order('name'),
@@ -163,6 +164,24 @@ function bindDate() {
   $('#dOther').onclick = (e) => { try { e.target.showPicker(); } catch (x) {} };
 }
 
+/* ---------- observaciones (se guardan solas) ---------- */
+const notes = { wait: {}, busy: Promise.resolve(true) };
+function queueNote(t, val) { t.note = val.trim(); clearTimeout(notes.timer); notes.wait[t.id] = t.note; notes.timer = setTimeout(flushNotes, 700); }
+function flushNotes() {
+  clearTimeout(notes.timer);
+  const w = notes.wait; notes.wait = {};
+  notes.busy = notes.busy.then(async (prev) => {
+    let good = prev;
+    for (const id of Object.keys(w)) {
+      let r; try { r = await sb.rpc('set_kitchen_note', { p_id: +id, p_note: w[id] }); } catch (e) { r = { error: e }; }
+      if (r.error) { good = false; toast('No se guardó la observación. ' + kErr(r.error), true); }
+    }
+    return good;
+  });
+  const p = notes.busy; notes.busy = p.then(() => true); return p;
+}
+window.addEventListener('pagehide', flushNotes);
+
 /* ---------- elegir tareas ---------- */
 const lvTag = (l) => `<span class="lv l${l}">${LV[l]}</span>`;
 function viewElegir() {
@@ -176,7 +195,7 @@ function viewElegir() {
     <div class="finder"><input class="search" id="q" placeholder="Buscar tarea…" inputmode="search" aria-label="Buscar tarea" value="${esc(K.q)}">
       <div class="seg">${[[0, 'Todas'], [3, 'Difícil'], [2, 'Media'], [1, 'Fácil'], [9, 'Elegidas']].map(([k, t]) => `<button data-l="${k}">${t}</button>`).join('')}</div></div>
     ${locked ? '' : `<div class="btns" style="margin-bottom:10px"><button class="btn sm sec" id="nw">+ Nueva tarea</button>${K.dts.length ? '' : '<button class="btn sm sec" id="cp">Copiar las del último día</button>'}</div>`}
-    <div id="tl">${list.map((t) => `<button class="pick ${chosen.has(t.id) ? 'on' : ''}" data-t="${t.id}" aria-pressed="${chosen.has(t.id)}" ${locked ? 'disabled' : ''}><span class="ck"></span><span class="nm">${esc(t.name)}</span>${lvTag(t.level)}</button>`).join('')}</div>
+    <div id="tl">${list.map((t) => `<div class="pk"><button class="pick ${chosen.has(t.id) ? 'on' : ''}" data-t="${t.id}" aria-pressed="${chosen.has(t.id)}" ${locked ? 'disabled' : ''}><span class="ck"></span><span class="nm">${esc(t.name)}</span>${lvTag(t.level)}</button>${chosen.has(t.id) ? obsHtml(chosen.get(t.id), locked) : ''}</div>`).join('')}</div>
     <div class="empty hidden" id="none">No hay tareas aquí</div>`;
   bindDate();
   const filt = () => {
@@ -184,7 +203,7 @@ function viewElegir() {
     $$('#tl .pick').forEach((b) => {
       const t = K.tasks.find((x) => x.id === +b.dataset.t);
       const ok = (!K.lv || (K.lv === 9 ? b.classList.contains('on') : t.level === K.lv)) && (!q || plain(t.name).includes(q));
-      b.classList.toggle('hidden', !ok); if (ok) n++;
+      b.parentElement.classList.toggle('hidden', !ok); if (ok) n++;
     });
     $$('.seg button').forEach((b) => b.classList.toggle('on', +b.dataset.l === K.lv));
     $('#none').classList.toggle('hidden', n > 0);
@@ -193,14 +212,26 @@ function viewElegir() {
   $$('.seg button').forEach((b) => (b.onclick = () => { K.lv = +b.dataset.l; filt(); }));
   filt(); barElegir();
   if (locked) return;
+  $$('#tl .pk').forEach(bindObs);
   $$('#tl .pick').forEach((b) => (b.onclick = () => togglePick(b)));
   $('#nw').onclick = () => taskForm(null, true);
   if ($('#cp')) $('#cp').onclick = copyLast;
+}
+const obsHtml = (t, locked) => locked && !t.note ? '' : `<input class="ob" data-o="${t.id}" maxlength="200" placeholder="Observaciones (opcional)" aria-label="Observaciones de ${esc(t.task_name)}" value="${esc(t.note)}" ${locked ? 'disabled' : ''}>`;
+function bindObs(el) {
+  const i = el.querySelector('.ob'); if (!i) return;
+  const t = K.dts.find((x) => x.id === +i.dataset.o);
+  i.oninput = () => queueNote(t, i.value);
+  i.onchange = () => flushNotes();
+  i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
 }
 async function togglePick(b) {
   if (b.dataset.busy) return;
   const id = +b.dataset.t, d = K.date, on = !b.classList.contains('on');
   const paint = (v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); };
+  const old = K.dts.find((t) => t.task_id === id);
+  if (!on && old?.note && !(await ask(`¿Quitar "${old.task_name}"? También se borra su observación.`, 'Quitar'))) return;
+  if (old) delete notes.wait[old.id];
   b.dataset.busy = 1; paint(on);
   const r = on ? await sb.from('kitchen_day_tasks').insert({ day: d, task_id: id }).select().single()
     : await sb.from('kitchen_day_tasks').delete().eq('day', d).eq('task_id', id).select();
@@ -211,6 +242,8 @@ async function togglePick(b) {
   if (!on && !r.data.length) { const still = await sb.from('kitchen_day_tasks').select('id').eq('day', d).eq('task_id', id); if (still.data?.length) { paint(true); return bad('El rol de ese día ya se guardó. Pide el cambio al administrador.'); } }
   if (K.date !== d) return;
   if (on) K.dts.push(r.data); else K.dts = K.dts.filter((t) => t.task_id !== id);
+  const box = b.parentElement; box.querySelector('.ob')?.remove();
+  if (on) { b.insertAdjacentHTML('afterend', obsHtml(r.data, false)); bindObs(box); }
   if (K.view === 'elegir') barElegir();
 }
 function barElegir() {
@@ -239,6 +272,7 @@ function taskForm(t, pick) {
   openModal(`<div class="hd"><h2>${t ? 'Editar tarea' : 'Nueva tarea'}</h2><button class="x" id="mx" aria-label="Cerrar">✕</button></div>
     <label class="field"><span>Nombre de la tarea</span><input id="tN" maxlength="120" value="${esc(t?.name || (pick ? K.q.trim() : ''))}"></label>
     <div class="field"><span>Dificultad</span><div class="seg big">${[3, 2, 1].map((l) => `<button type="button" data-l="${l}" class="${l === lv ? 'on' : ''}">${LV[l]}<small>${plural(l, 'punto')}</small></button>`).join('')}</div></div>
+    ${pick ? '<label class="field"><span>Observaciones para este día (opcional)</span><input id="tO" maxlength="200" placeholder="Ej. 3 litros, sin sal"></label>' : ''}
     ${t ? `<label class="switch field"><input type="checkbox" id="tA" ${t.active ? 'checked' : ''}> Activa (aparece para elegir)</label>` : ''}
     <button class="btn full" id="tS">${t ? 'Guardar' : pick ? 'Agregar y elegir para este día' : 'Agregar a la lista'}</button>
     ${t ? '<button class="btn sec full" id="tD" style="margin-top:8px;color:var(--mal)">Eliminar tarea</button>' : ''}`);
@@ -252,7 +286,7 @@ function taskForm(t, pick) {
     const r = t ? await sb.from('kitchen_tasks').update({ name, level: lv, active: $('#tA').checked }).eq('id', t.id)
       : await sb.from('kitchen_tasks').insert({ name, level: lv }).select().single();
     if (r.error) { b.disabled = false; return bad(r.error); }
-    if (pick) { const p = await sb.from('kitchen_day_tasks').insert({ day: K.date, task_id: r.data.id }); if (p.error) bad(p.error); K.q = ''; }
+    if (pick) { const p = await sb.from('kitchen_day_tasks').insert({ day: K.date, task_id: r.data.id, note: $('#tO').value.trim() }); if (p.error) bad(p.error); K.q = ''; }
     closeModal(); toast(t ? 'Guardado ✓' : 'Tarea agregada ✓'); reloadK();
   };
   if ($('#tD')) $('#tD').onclick = async () => {
@@ -275,8 +309,8 @@ function syncDraft() {
   const d = K.date, act = K.workers.filter((w) => w.active && !isRest(w, d)).map((w) => w.id);
   let D = K.drafts[d];
   if (!D || !D.dirty) {
-    D = K.drafts[d] = { assign: {}, notes: {}, on: new Set(K.day?.saved ? K.day.worker_ids : act), dirty: false, warn: '' };
-    K.dts.forEach((t) => { D.notes[t.id] = t.note; if (t.worker_id) D.assign[t.id] = t.worker_id; });
+    D = K.drafts[d] = { assign: {}, on: new Set(K.day?.saved ? K.day.worker_ids : act), dirty: false, warn: '' };
+    K.dts.forEach((t) => { if (t.worker_id) D.assign[t.id] = t.worker_id; });
   }
   const ids = new Set(K.dts.map((t) => t.id));
   Object.keys(D.assign).forEach((i) => { if (!ids.has(+i)) delete D.assign[i]; });
@@ -300,7 +334,7 @@ function viewRol() {
   const saved = K.day?.saved && !D.dirty && !loose.length;
   const tot = on.map((w) => ptsOf(K.dts.filter((t) => D.assign[t.id] === w.id)));
   const top = Math.max(1, ...tot);
-  const row = (t) => `<button class="trow" data-dt2="${t.id}" ${past ? 'disabled' : ''}><span><i class="dot l${t.level}" title="${LV[t.level]}"></i>${esc(t.task_name)}${D.notes[t.id] ? `<small>${esc(D.notes[t.id])}</small>` : ''}</span>${past ? '' : '<em>Cambiar</em>'}</button>`;
+  const row = (t) => `<button class="trow" data-dt2="${t.id}" ${past ? 'disabled' : ''}><span><i class="dot l${t.level}" title="${LV[t.level]}"></i>${esc(t.task_name)}${t.note ? `<small>Obs.: ${esc(t.note)}</small>` : ''}</span>${past ? '' : '<em>Cambiar</em>'}</button>`;
   $('#app').innerHTML = `${dateBar()}
     <h2>${cap(dayLabel(d))} ${saved ? '<span class="st aprobado">guardado</span>' : any ? '<span class="st pendiente">sin guardar</span>' : ''}</h2>
     ${past ? '' : `<details class="crew" ${!any || K.crew || D.warn ? 'open' : ''}><summary>¿Quién trabaja? <small>${plural(on.length, 'persona')}</small></summary><div class="team">${team.map((w) => { const r = isRest(w, d); return `<button class="who ${D.on.has(w.id) ? 'on' : ''} ${r ? 'rest' : ''}" data-w="${w.id}" aria-pressed="${D.on.has(w.id)}"><span class="ck"></span><span><b>${esc(wName(w))}</b><small>${r ? 'Descansa este día · cambiar' : esc(wSub(w)) || (D.on.has(w.id) ? 'Trabaja' : 'No trabaja')}</small></span></button>`; }).join('') || '<div class="empty">Agrega trabajadores en Equipo</div>'}</div></details>`}
@@ -353,7 +387,7 @@ function moveModal(t) {
   openModal(`<div class="hd"><h2>${esc(t.task_name)}</h2><button class="x" id="mx" aria-label="Cerrar">✕</button></div>
     <p class="muted">${lvTag(t.level)} ${plural(t.level, 'punto')}${t.added_by_name ? ` · elegida por ${esc(t.added_by_name)}` : ''}</p>
     <div class="field"><span>¿Quién la hace?</span><div class="team">${on.map((w) => `<button class="who ${D.assign[t.id] === w.id ? 'on' : ''}" data-m="${w.id}"><span class="ck"></span><span><b>${esc(wName(w))}</b><small>${plural(ptsOf(K.dts.filter((x) => D.assign[x.id] === w.id)), 'punto')}</small></span></button>`).join('')}</div></div>
-    <label class="field"><span>Cantidad o nota (opcional)</span><input id="nt" maxlength="200" placeholder="Ej. 3 litros, para el almuerzo" value="${esc(D.notes[t.id] || '')}"></label>
+    <label class="field"><span>Observaciones (opcional)</span><input id="nt" maxlength="200" placeholder="Ej. 3 litros, para el almuerzo" value="${esc(t.note)}"></label>
     <button class="btn full" id="mS">Listo</button>
     <button class="btn sec full" id="mD" style="margin-top:8px;color:var(--mal)">Quitar de este día</button>`);
   let to = D.assign[t.id];
@@ -361,7 +395,8 @@ function moveModal(t) {
   $$('[data-m]').forEach((b) => (b.onclick = () => { to = +b.dataset.m; $$('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); }));
   $('#mS').onclick = () => {
     const n = $('#nt').value.trim();
-    if (to !== D.assign[t.id] || n !== (D.notes[t.id] || '')) { if (to) D.assign[t.id] = to; D.notes[t.id] = n; D.dirty = true; }
+    if (n !== t.note) { queueNote(t, n); flushNotes(); }
+    if (to !== D.assign[t.id]) { D.assign[t.id] = to; D.dirty = true; }
     closeModal(); viewRol();
   };
   $('#mD').onclick = async () => {
@@ -373,7 +408,8 @@ function moveModal(t) {
 }
 async function saveRol() {
   const d = K.date, D = K.drafts[d], b = $('#bS'); b.disabled = true;
-  const { error } = await sb.rpc('save_kitchen_roster', { p_day: d, p_workers: [...D.on], p_assign: K.dts.map((t) => ({ id: t.id, worker_id: D.assign[t.id], note: D.notes[t.id] || '' })) });
+  await flushNotes();
+  const { error } = await sb.rpc('save_kitchen_roster', { p_day: d, p_workers: [...D.on], p_assign: K.dts.map((t) => ({ id: t.id, worker_id: D.assign[t.id] })) });
   if (error) { bad(error); return reloadK(); }
   D.dirty = false; await reloadK();
   if (K.view === 'rol' && K.date === d && K.day?.saved) { toast('Rol guardado ✓'); sendModal(); }
@@ -381,8 +417,8 @@ async function saveRol() {
 
 /* ---------- WhatsApp ---------- */
 function taskMsg(w, ts) {
-  const D = K.drafts[K.date], L = ['*SAGRADO · Tareas de cocina*', cap(dayLabel(K.date)), '', `Hola ${wName(w)}, ${ts.length === 1 ? 'esta es tu tarea' : `estas son tus ${ts.length} tareas`}:`];
-  [3, 2, 1].forEach((l) => { const x = sortT(ts).filter((t) => t.level === l); if (x.length) { L.push('', `*${LV[l]}*`); x.forEach((t) => L.push(`▫️ ${t.task_name}${D.notes[t.id] ? ` (${D.notes[t.id]})` : ''}`)); } });
+  const L = ['*SAGRADO · Tareas de cocina*', cap(dayLabel(K.date)), '', `Hola ${wName(w)}, ${ts.length === 1 ? 'esta es tu tarea' : `estas son tus ${ts.length} tareas`}:`];
+  [3, 2, 1].forEach((l) => { const x = sortT(ts).filter((t) => t.level === l); if (x.length) { L.push('', `*${LV[l]}*`); x.forEach((t) => L.push(`▫️ ${t.task_name}${t.note ? `\n     _Obs.: ${t.note}_` : ''}`)); } });
   L.push('', '¡Gracias!');
   return L.join('\n');
 }
